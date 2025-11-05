@@ -121,8 +121,9 @@ if __name__ == "__main__":
     set_scenario_config(snakemake)
 
     nprocesses = int(snakemake.threads)
+    atlite_config = snakemake.config.get("atlite", {})
     noprogress = snakemake.config["run"].get("disable_progressbar", True)
-    noprogress = noprogress or not snakemake.config["atlite"]["show_progress"]
+    noprogress = noprogress or not atlite_config.get("show_progress", True)
     technology = snakemake.wildcards.technology
     params = snakemake.params.renewable[technology]
     resource = params["resource"]  # pv panel params / wind turbine params
