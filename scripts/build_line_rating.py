@@ -25,6 +25,7 @@ With a heat balance considering the maximum temperature threshold of the transmi
 the maximal possible capacity factor "s_max_pu" for each transmission line at each time step is calculated.
 """
 
+import importlib.util
 import logging
 import re
 
@@ -33,7 +34,6 @@ import geopandas as gpd
 import numpy as np
 import pypsa
 import xarray as xr
-from dask.distributed import Client
 from shapely.geometry import LineString as Line
 from shapely.geometry import Point
 
@@ -45,6 +45,10 @@ from scripts._helpers import (
 )
 
 logger = logging.getLogger(__name__)
+
+HAS_DISTRIBUTED = importlib.util.find_spec("distributed") is not None
+if HAS_DISTRIBUTED:
+    from distributed import Client  # type: ignore
 
 
 def calculate_resistance(T, R_ref, T_ref: float | int = 293, alpha: float = 0.00403):
@@ -92,6 +96,12 @@ def calculate_line_rating(
 
     logger.info("Calculating dynamic line rating.")
     relevant_lines = n.lines[~n.lines["underground"]].copy()
+    if "n_bundle" not in relevant_lines.columns:
+        relevant_lines["n_bundle"] = 1
+    if "length" in relevant_lines.columns:
+        R = relevant_lines["r"] / (relevant_lines["length"] * 1e3)
+    else:
+        R = relevant_lines["r"]
     buses = relevant_lines[["bus0", "bus1"]].values
     x = n.buses.x
     y = n.buses.y
@@ -142,13 +152,20 @@ if __name__ == "__main__":
     set_scenario_config(snakemake)
 
     nprocesses = int(snakemake.threads)
+    atlite_config = snakemake.config.get("atlite", {})
     show_progress = not snakemake.config["run"].get("disable_progressbar", True)
-    show_progress = show_progress and snakemake.config["atlite"]["show_progress"]
+    show_progress = show_progress and atlite_config.get("show_progress", True)
+    client = None
     if nprocesses > 1:
-        client = Client(n_workers=nprocesses, threads_per_worker=1)
-    else:
-        client = None
-    dask_kwargs = {"scheduler": client}
+        if HAS_DISTRIBUTED:
+            client = Client(n_workers=nprocesses, threads_per_worker=1)
+        else:
+            logger.warning(
+                "dask.distributed is not installed; falling back to a single "
+                "process for dynamic line rating. Install the 'distributed' "
+                "package to enable parallel execution."
+            )
+    dask_kwargs = {"scheduler": client} if client else {}
 
     n = pypsa.Network(snakemake.input.base_network)
     time = get_snapshots(snakemake.params.snapshots, snakemake.params.drop_leap_day)
@@ -157,3 +174,6 @@ if __name__ == "__main__":
 
     da = calculate_line_rating(n, cutout, show_progress, dask_kwargs)
     da.to_netcdf(snakemake.output[0])
+
+    if client:
+        client.close()

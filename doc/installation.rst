@@ -59,6 +59,55 @@ We recommend using these locked files for a stable environment.
 
     $ conda activate pypsa-eur
 
+.. _pip-installation:
+
+.. tip::
+
+   ``pip`` only installations are possible as well. This route requires
+   additional system libraries (e.g. GDAL/PROJ, NetCDF and linear algebra
+   headers) to be installed beforehand so that wheels can be compiled where no
+   pre-built binary exists for your platform. The exact list of packages is
+   platform dependent, but on Debian/Ubuntu we found the following sufficient
+   for the minimal test case distributed with the repository:
+
+   .. code:: console
+
+       $ sudo apt-get install -y build-essential gfortran pkg-config git \
+           libgdal-dev gdal-bin libproj-dev proj-data proj-bin \
+           libgeos-dev libspatialindex-dev libnetcdf-dev libhdf5-dev \
+           libopenblas-dev liblapack-dev graphviz
+
+   Afterwards create and activate a virtual environment with Python 3.10 or
+   newer and install the Python dependencies. ``snakemake-minimal`` is not
+   shipped on PyPI anymore; instead install the main ``snakemake`` package,
+   which provides the command line interface used throughout the workflow:
+
+   .. code:: console
+
+       $ python -m venv .venv
+       $ source .venv/bin/activate
+       $ python -m pip install --upgrade pip setuptools wheel
+       $ python -m pip install \
+           pypsa>=0.35.2 atlite>=0.3 linopy>=0.4.4 powerplantmatching>=0.5.15 \
+           dask distributed xlrd openpyxl seaborn "snakemake>=7,<8" \
+           snakemake-storage-plugin-http>=0.3 snakemake-executor-plugin-slurm \
+           snakemake-executor-plugin-cluster-generic memory_profiler pyyaml \
+           tables lxml numpy pandas>=2.1 geopandas>=1 \
+           xarray>=2024.03.0,<2025.07.0 rioxarray netcdf4 networkx scipy \
+           shapely>=2.0 matplotlib pyproj fiona country_converter geopy \
+           tqdm tenacity pytz jpype1 pyxlsb graphviz geojson copernicusmarine \
+           pyscipopt plotly bokeh folium cartopy descartes rasterio \
+           tsam>=2.3.1 entsoe-py
+
+   The set of optional solver bindings that you want to use (e.g. ``highspy``
+   or ``gurobipy``) must be installed separately. Once the environment is
+   prepared, the Snakemake command from the tutorial can be executed in the
+   same way as with the ``conda`` installation.
+
+   Installing the standalone ``distributed`` package ensures that Dask's
+   multiprocessing scheduler is available when the workflow requests more than
+   one thread for tasks such as the dynamic line rating calculation.
+
 Install a Solver
 ================
 
